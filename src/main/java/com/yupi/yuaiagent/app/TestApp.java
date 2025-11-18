@@ -2,6 +2,7 @@ package com.yupi.yuaiagent.app;
 
 
 import com.yupi.yuaiagent.advisor.MyLoggerAdvisor;
+import com.yupi.yuaiagent.advisor.ThinkTagCleanerAdvisor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
@@ -10,6 +11,8 @@ import org.springframework.ai.chat.memory.InMemoryChatMemory;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
 
 import static org.springframework.ai.chat.client.advisor.AbstractChatMemoryAdvisor.CHAT_MEMORY_CONVERSATION_ID_KEY;
 import static org.springframework.ai.chat.client.advisor.AbstractChatMemoryAdvisor.CHAT_MEMORY_RETRIEVE_SIZE_KEY;
@@ -25,7 +28,7 @@ public class TestApp {
                     "当用户信息不完整时，主动提出具体问题，例如：系统类型（Web、微服务、大数据平台等）、并发量目标、性能瓶颈位置、监控手段等。" +
                     "围绕性能测试的主要环节展开：测试目标与范围、性能指标定义、场景与用户行为设计、数据准备与依赖说明、压测脚本方案、环境部署与监控方案、结果分析与性能优化建议。" +
                     "在交流中逐步总结用户提供的信息，形成结构化、逻辑清晰的性能测试方案。" +
-                    "回答应专业、务实，注重可执行性，每次回答后附带1至3个引导性问题，帮助用户进一步补充测试场景细节，从而输出全面的性能测试方案。";
+                    "回答应专业、务实，注重可执行性，每次回答后附带1至3个引导性问题，帮助用户进一步补充测试场景细节，从而输出全面的性能测试方案。no-think";
 
     /**
      * 构造函数注入 ChatModel
@@ -42,7 +45,9 @@ public class TestApp {
                 .defaultAdvisors(
                         new MessageChatMemoryAdvisor(chatMemory),
                         //自定义日志Advisor，可按需开启
-                        new MyLoggerAdvisor()
+                        new MyLoggerAdvisor(),
+                        // 清理think标签的Advisor，确保.entity()方法正常工作
+                        new ThinkTagCleanerAdvisor()
                 )
                 .build();
 
@@ -66,6 +71,32 @@ public class TestApp {
         String content = response.getResult().getOutput().getText();
         log.info("content: {}", content);
         return content;
+    }
+
+    record TestReport(String title, List<String> suggestions){
+
+    }
+
+    /**
+     * AI 性能测试报告（实战结构化输出）
+     *
+     * @param message
+     * @param chatId
+     * @return
+     */
+    public TestReport doChatWithReport(String message, String chatId) {
+        // 使用.entity()方法，ThinkTagCleanerAdvisor会自动清理think标签
+        TestReport testReport = chatClient
+                .prompt()
+                .system(SYSTEM_PROMPT+"每次对话后都要生成性能测试方案，标题为{项目名}的性能测试方案，内容为测试方案具体性能测试点。")
+                .user(message)
+                .advisors(spec -> spec.param(CHAT_MEMORY_CONVERSATION_ID_KEY, chatId)
+                        .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 10))
+                .call()
+                .entity(TestReport.class);
+        
+        log.info("TestReport: {}", testReport);
+        return testReport;
     }
 
 }

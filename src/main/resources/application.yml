@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: yu-ai-agent
+  profiles:
+    active: local
+  ai:
+    openai:
+      api-key: "dummy-key"  # vLLM 通常不需要真实的 API key,可以填写任意值
+      base-url: http://172.20.68.213:8010  # 不要包含 /v1，Spring AI 会自动拼接
+      chat:
+        options:
+          model: qwen3-32b
+server:
+  port: 8123
+  servlet:
+    context-path: /api
+# springdoc-openapi config
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+  group-configs:
+    - group: 'default'
+      paths-to-match: '/**'
+      packages-to-scan: com.yupi.yuaiagent.controller
+# knife4j config
+knife4j:
+  enable: true
+  setting:
+    language: zh_cn
+
+logging:
+  level:
+    org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor: DEBUG
+    com.yupi.yuaiagent.advisor.MyLoggerAdvisor: DEBUG
